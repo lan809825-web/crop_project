@@ -10,6 +10,10 @@
     <!-- Thư viện Chart.js & HTML2PDF -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 
 <body>
@@ -79,7 +83,8 @@
     </nav>
 
 
-    <div class="container">
+
+    <main class="app-container">
         <!-- Panel Trái: Lịch sử quét -->
         <aside class="sidebar glass-panel slide-in-left">
             <h2><span class="icon">🕒</span> Lịch sử quét</h2>
@@ -94,7 +99,7 @@
         </aside>
 
         <!-- Panel Giữa: Khu vực Máy quét Camera -->
-        <main class="main-scan slide-in-bottom">
+        <section class="main-scan slide-in-bottom">
             <header class="app-header">
                 <h1 class="glow-title">AI CROP SCANNER</h1>
                 <p class="subtitle">Tích hợp Grad-CAM Heatmap & Tín hiệu Radar</p>
@@ -132,7 +137,7 @@
                 </label>
                 <input type="file" id="file-upload" accept="image/*" style="display:none;">
             </div>
-        </main>
+        </section>
 
         <!-- Panel Phải: Bách khoa toàn thư & Cảnh báo bệnh -->
         <aside class="encyclopedia glass-panel slide-in-right">
@@ -191,12 +196,13 @@
                 </div>
             </div>
 
-            <div class="desc-box">
-                <p id="c-desc">Mô tả cây trồng ở đây...</p>
+            <div class="desc-box" style="margin-top:10px;">
+                <p id="c-bot-desc" style="font-size: 12px; color: var(--text-muted);">
+                    Mô tả bổ sung về sự sinh trưởng và phát triển của cây trồng.
+                </p>
             </div>
-    </div>
-    </aside>
-    </div>
+        </aside>
+    </main>
 
     <!-- AUTH MODAL (Login/Register) -->
     <div id="auth-modal" class="modal-overlay" style="display:none;">
@@ -239,8 +245,11 @@
             </div>
 
             <div class="auth-footer">
-                Bạn chưa có tài khoản? <a href="#" id="toggle-auth-mode">Đăng ký ngay!</a>
+                <span id="auth-switch-text">Bạn chưa có tài khoản?</span>
+                <a href="#" id="auth-switch-link">Đăng ký ngay!</a>
             </div>
+            <button class="close-modal"
+                style="position:absolute; top:20px; right:20px; background:none; border:none; font-size:24px; color:white; cursor:pointer;">&times;</button>
         </div>
     </div>
 
@@ -271,9 +280,8 @@
     </div>
 
     <!-- Comparison Overlay (Hidden by default) -->
-    <div id="compare-modal" class="modal-overlay" style="display:none;">
+        <div id="compare-modal" class="modal-overlay" style="display:none;">
         <div class="modal-content comparison-box">
-            <button class="btn-close-modal" id="btn-close-compare">×</button>
             <h3>So Sánh Đối Chiếu</h3>
             <div class="compare-grid">
                 <div class="compare-side">
@@ -286,7 +294,8 @@
                 </div>
             </div>
             <div class="compare-tips">
-                <p>💡 <strong>Lời khuyên:</strong> Hãy chú ý sự khác biệt về màu sắc gân lá và độ bóng của phiến lá.</p>
+                <p>💡 <strong>Lời khuyên:</strong> Hãy chú ý sự khác biệt về màu sắc gân lá và độ bóng của phiến lá.
+                </p>
             </div>
         </div>
     </div>
@@ -328,7 +337,7 @@
     </div>
 
     <canvas id="hidden-canvas" style="display:none;"></canvas>
-    <script src="./main.js?v=2.2"></script>
+    <script src="./app_premium_v3.js"></script>
 </body>
 
 </html>

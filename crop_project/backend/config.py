@@ -8,7 +8,7 @@ Thay đổi tham số tại đây sẽ ảnh hưởng tất cả các file khác
 from pathlib import Path
 
 # ── Đường dẫn ──────────────────────────────────────────────
-BASE_DIR      = Path(__file__).parent
+BASE_DIR      = Path(__file__).parent.parent # Trỏ ra thư mục gốc của dự án
 DATA_DIR      = BASE_DIR / "data"
 RAW_DIR       = DATA_DIR / "raw"
 SYNTHETIC_DIR = DATA_DIR / "synthetic"
@@ -19,6 +19,12 @@ MODEL_DIR     = BASE_DIR / "models"
 STATIC_DIR    = BASE_DIR / "static"
 LOG_DIR       = BASE_DIR / "logs"
 HISTORY_DIR   = BASE_DIR / "frontend" / "history"
+
+# ── Cấu hình Supabase ──────────────────────────────────────
+SUPABASE_URL = "https://kbdbvakemunkuprohucw.supabase.co"
+SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtiZGJ2YWtlbXVua3Vwcm9odWN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3NjE0MDMsImV4cCI6MjA5MjMzNzQwM30.66zFR03s8AUn8TTdDoYjLh7z_qeN54vJ_kLDijMxAkQ" 
+USE_SUPABASE = True
+# ──────────────────────────────────────────────────────────
 
 # Tạo thư mục nếu chưa có
 for d in [MODEL_DIR, LOG_DIR, SYNTHETIC_DIR, HISTORY_DIR]:

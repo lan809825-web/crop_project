@@ -2,23 +2,36 @@ import io
 import sys
 from pathlib import Path
 
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Form, Query
 from fastapi.responses import JSONResponse, FileResponse
+
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 import numpy as np
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).parent.parent # Lấy thư mục gốc (cha của backend)
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).parent)) # Thêm cả thư mục backend để tìm thấy config.py
 
-from config import BEST_MODEL_PATH, CLASSES, CROP_DETAILS, IMG_SIZE, USE_CLAHE, USE_DENOISE, HISTORY_DIR
+from config import BEST_MODEL_PATH, CLASSES, CROP_DETAILS, IMG_SIZE, USE_CLAHE, USE_DENOISE, HISTORY_DIR, SUPABASE_URL, SUPABASE_KEY, USE_SUPABASE
 import uvicorn
 import cv2
 import uuid
 import json
 import time
 from PIL import ImageEnhance
+import os
+
+# ── Khởi tạo Supabase ──
+supabase = None
+if USE_SUPABASE:
+    try:
+        from supabase import create_client
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+        print("Supabase connected successfully!")
+    except Exception as e:
+        print(f"Error connecting to Supabase: {e}")
 
 app = FastAPI(title="Crop AI Premium")
 
@@ -214,7 +227,7 @@ def center_crop(pil_img, ratio=0.85):
 
 # -- Endpoint API Nhận diện (Camera/Upload) --
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)):
+async def predict(file: UploadFile = File(...), user_id: str = Form(None)):
     global model
     if model is None:
         return JSONResponse({"success": False, "error": "AI Model not loaded."})
@@ -266,14 +279,41 @@ async def predict(file: UploadFile = File(...)):
         if heatmap_b64:
             details["heatmap"] = f"data:image/jpeg;base64,{heatmap_b64}"
             
-        # -- LƯU LỊCH SỬ VÀO SERVER --
+        # -- LƯU LỊCH SỬ --
         scan_id = str(uuid.uuid4())
         image_name = f"{scan_id}.jpg"
-        json_name = f"{scan_id}.json"
         
-        # Lưu ảnh gốc
-        image.save(HISTORY_DIR / image_name)
+        # 1. Lưu ảnh gốc local (dự phòng)
+        local_image_path = HISTORY_DIR / image_name
+        image.save(local_image_path)
         
+        image_url = f"/history/{image_name}"
+        
+        # 2. Upload lên Supabase nếu được kích hoạt
+        if USE_SUPABASE and supabase:
+            try:
+                # Upload ảnh lên Storage (Bucket: 'scans')
+                with open(local_image_path, 'rb') as f:
+                    supabase.storage.from_('scans').upload(image_name, f.read())
+                
+                # Lấy URL công khai
+                res = supabase.storage.from_('scans').get_public_url(image_name)
+                image_url = res
+                
+                supabase.table('scan_history').insert({
+                    "id": scan_id,
+                    "prediction": pred_class,
+                    "probability": max_prob,
+                    "crop_name_vi": details["vi"],
+                    "image_url": image_url,
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "user_id": user_id
+                }).execute()
+                print(f"Supabase sync completed for {scan_id} (User: {user_id})")
+            except Exception as e:
+                print(f"Supabase Sync Error: {e}")
+
+        # 3. Lưu JSON local (dự phòng)
         history_data = {
             "id": scan_id,
             "prediction": pred_class,
@@ -282,10 +322,10 @@ async def predict(file: UploadFile = File(...)):
             "time_str": time.strftime("%H:%M:%S", time.localtime()),
             "date_str": time.strftime("%d/%m/%Y", time.localtime()),
             "details": details,
-            "image_url": f"/history/{image_name}"
+            "image_url": image_url
         }
         
-        with open(HISTORY_DIR / json_name, "w", encoding="utf-8") as f:
+        with open(HISTORY_DIR / f"{scan_id}.json", "w", encoding="utf-8") as f:
             json.dump(history_data, f, ensure_ascii=False, indent=4)
 
         return JSONResponse({
@@ -316,17 +356,38 @@ async def ai_chat(request: dict):
 
 # ── Endpoints Quản lý Lịch sử ──
 @app.get("/api/history")
-def get_history():
+def get_history(user_id: str = Query(None)):
+    # 1. Ưu tiên lấy từ Supabase nếu có kích hoạt
+    if USE_SUPABASE and supabase:
+        try:
+            query = supabase.table('scan_history').select("*").order('timestamp', desc=True)
+            if user_id:
+                query = query.eq('user_id', user_id)
+            response = query.execute()
+            data_list = response.data
+            history_list = []
+            for item in data_list:
+                history_list.append({
+                    "id": item["id"],
+                    "prediction": item["prediction"],
+                    "probability": item["probability"],
+                    "time": item["timestamp"].split(' ')[1] if ' ' in item["timestamp"] else item["timestamp"],
+                    "date": item["timestamp"].split(' ')[0],
+                    "image": item["image_url"]
+                })
+            return history_list
+        except Exception as e:
+            print(f"Supabase Fetch Error: {e}")
+            # Nếu lỗi Supabase thì fallback xuống lấy local bên dưới
+
+    # 2. Fallback lấy từ local files
     history_list = []
     json_files = list(HISTORY_DIR.glob("*.json"))
-    # Sắp xếp theo thời gian mới nhất
     json_files.sort(key=lambda x: x.stat().st_mtime, reverse=True)
-    
     for jf in json_files:
         try:
             with open(jf, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                # Chỉ lấy thông tin tóm tắt để giảm tải
                 history_list.append({
                     "id": data["id"],
                     "prediction": data["prediction"],
