@@ -1,0 +1,13 @@
+data/
+**/data/
+venv/
+.venv/
+**/venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.h5
+!**/crop_classifier_best.h5
+.pytest_cache/
+.DS_Store
+**/history/
